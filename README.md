@@ -1,5 +1,7 @@
 # Nameless StreamHata Desktop
 
+[![codecov](https://codecov.io/gh/Stream-Hata/streamhata-desktop/branch/master/graph/badge.svg)](https://codecov.io/gh/Stream-Hata/streamhata-desktop)
+
 **Русский** · [English](#english)
 
 Desktop-клиент StreamHata для Twitch-стримеров на Tauri 2. Обёртывает панель StreamHata в системное окно и добавляет то, чего нет в браузере: трей, безопасное хранение сессии, системные уведомления, OTA-обновления, системный виджет и удобный запуск OBS-сценариев.
