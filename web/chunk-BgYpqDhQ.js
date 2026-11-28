@@ -1,0 +1,1 @@
+import{B as I,Vi as z}from"./chunk-D_nh5nKH.js";import{t as Ae}from"./chunk-CNGUCCEU.js";var a=class t{http=I(Ae);getSnapshot(){return this.http.get(`rgg-sync/donations`)}getDonationAlertsAuthUrl(){return this.http.get(`rgg-sync/donations/donationalerts/auth`)}static ɵfac=function(e){return new(e||t)};static ɵprov=z({token:t,factory:t.ɵfac,providedIn:`root`})};export{a as t};

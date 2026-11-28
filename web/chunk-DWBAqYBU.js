@@ -1,0 +1,1 @@
+function t(n){return n?n.startsWith(`/`)?n:`rgg-sync/catalog/image?url=${encodeURIComponent(n)}`:``}export{t};
