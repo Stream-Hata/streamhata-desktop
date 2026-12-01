@@ -11,6 +11,8 @@
     "core:default",
     "updater:default",
     "notification:default",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
     "allow-session-status",
     "allow-save-session",
     "allow-load-messaging-identity",
