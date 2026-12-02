@@ -86,18 +86,19 @@ const API_BASES: [&str; 2] = [
     "https://streamhata.rdpctd.dev",
 ];
 
-fn preferred_api_bases() -> Vec<&'static str> {
-    let locale = std::env::var("LC_ALL")
-        .or_else(|_| std::env::var("LANG"))
-        .unwrap_or_default()
-        .to_lowercase();
-    let prefer_ru = locale.starts_with("ru");
-
-    if prefer_ru {
+fn preferred_api_bases_for_locale(locale: &str) -> Vec<&'static str> {
+    if locale.trim().to_ascii_lowercase().starts_with("ru") {
         vec![API_BASES[0], API_BASES[1]]
     } else {
         vec![API_BASES[1], API_BASES[0]]
     }
+}
+
+fn preferred_api_bases() -> Vec<&'static str> {
+    let locale = std::env::var("LC_ALL")
+        .or_else(|_| std::env::var("LANG"))
+        .unwrap_or_default();
+    preferred_api_bases_for_locale(&locale)
 }
 
 fn probe_api(base: &str) -> bool {
@@ -2230,6 +2231,24 @@ struct ExchangeResponse {
     bridge_code: String,
 }
 
+fn session_token_from_exchange(exchange: &ExchangeResponse) -> String {
+    exchange
+        .session_token
+        .as_ref()
+        .filter(|token| !token.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| exchange.refresh_token.clone())
+}
+
+fn oauth_code_from_request(request: &str) -> Option<String> {
+    let target = request.lines().next()?.split_whitespace().nth(1)?;
+    let url = reqwest::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
+
+    url.query_pairs().find_map(|(key, value)| {
+        (key == "code" && !value.trim().is_empty()).then(|| value.into_owned())
+    })
+}
+
 #[derive(Deserialize)]
 struct ResumeResponse {
     #[serde(rename = "sessionToken")]
@@ -2468,17 +2487,7 @@ fn start_desktop_login(app: AppHandle, force: Option<bool>) -> Result<(), String
         let mut buffer = [0_u8; 8192];
         let size = stream.read(&mut buffer).unwrap_or_default();
         let request = String::from_utf8_lossy(&buffer[..size]);
-        let code = request
-            .lines()
-            .next()
-            .and_then(|line| line.split_whitespace().nth(1))
-            .and_then(|path| path.split('?').nth(1))
-            .and_then(|query| {
-                query.split('&').find_map(|pair| {
-                    let (key, value) = pair.split_once('=')?;
-                    (key == "code").then_some(value.to_owned())
-                })
-            });
+        let code = oauth_code_from_request(&request);
 
         let body = "<h1>Готово</h1><p>Можно закрыть эту вкладку и вернуться в приложение.</p>";
         let response =
@@ -2502,7 +2511,7 @@ fn start_desktop_login(app: AppHandle, force: Option<bool>) -> Result<(), String
             return;
         };
 
-        let session_token = exchange.session_token.unwrap_or(exchange.refresh_token);
+        let session_token = session_token_from_exchange(&exchange);
         if entry()
             .and_then(|entry| {
                 entry
@@ -3875,4 +3884,84 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn russian_locale_prefers_regional_api() {
+        assert_eq!(
+            preferred_api_bases_for_locale("ru_RU.UTF-8"),
+            vec![API_BASES[0], API_BASES[1]]
+        );
+    }
+
+    #[test]
+    fn russian_locale_matching_is_case_insensitive_and_trims_whitespace() {
+        assert_eq!(
+            preferred_api_bases_for_locale("  RU-ru"),
+            vec![API_BASES[0], API_BASES[1]]
+        );
+    }
+
+    #[test]
+    fn other_or_missing_locale_prefers_global_api() {
+        assert_eq!(
+            preferred_api_bases_for_locale("en_US.UTF-8"),
+            vec![API_BASES[1], API_BASES[0]]
+        );
+        assert_eq!(
+            preferred_api_bases_for_locale(""),
+            vec![API_BASES[1], API_BASES[0]]
+        );
+    }
+
+    #[test]
+    fn oauth_callback_extracts_decoded_code_in_any_query_position() {
+        let cases = [
+            (
+                "GET /callback?code=abc123&state=xyz HTTP/1.1",
+                Some("abc123"),
+            ),
+            (
+                "GET /callback?state=xyz&code=abc123 HTTP/1.1",
+                Some("abc123"),
+            ),
+            (
+                "GET /callback?state=xyz&code=abc%2B123 HTTP/1.1",
+                Some("abc+123"),
+            ),
+            ("GET /callback?state=xyz HTTP/1.1", None),
+            ("GET /callback?code= HTTP/1.1", None),
+            ("GET /callback?code=%20%20 HTTP/1.1", None),
+            ("invalid request", None),
+        ];
+        for (request, expected) in cases {
+            assert_eq!(
+                oauth_code_from_request(request).as_deref(),
+                expected,
+                "request: {request}"
+            );
+        }
+    }
+
+    #[test]
+    fn exchange_uses_session_token_and_falls_back_for_missing_or_blank_values() {
+        let cases = [
+            (Some("session"), "session"),
+            (None, "refresh"),
+            (Some(""), "refresh"),
+            (Some("   "), "refresh"),
+        ];
+        for (session_token, expected) in cases {
+            let exchange = ExchangeResponse {
+                refresh_token: "refresh".to_owned(),
+                session_token: session_token.map(str::to_owned),
+                bridge_code: "bridge".to_owned(),
+            };
+            assert_eq!(session_token_from_exchange(&exchange), expected);
+        }
+    }
 }
