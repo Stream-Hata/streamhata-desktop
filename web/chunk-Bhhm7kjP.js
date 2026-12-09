@@ -1,0 +1,1 @@
+import{Zt as _S,pr as ki,tr as ie}from"./chunk-CkH8BFvE.js";import{I as St}from"./chunk-xemNvCBs.js";function c(r,e,m=[]){let o=new St(r(),{nonNullable:!0,validators:m}),f=e.get(ie);return o.valueChanges.pipe(_S(f)).subscribe(t=>r.set(t)),ki(()=>{let t=r();o.value!==t&&o.setValue(t,{emitEvent:!1})},{injector:e}),o}export{c as t};

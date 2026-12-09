@@ -1,0 +1,1 @@
+import{R as I,ur as jt}from"./chunk-CkH8BFvE.js";import{t as p}from"./main-APF75H36.js";var a=class r{i18n=I(p);transform(e){return this.i18n.t(e)}static ɵfac=function(o){return new(o||r)};static ɵpipe=jt({name:`translate`,type:r,pure:!1})};export{a as t};
