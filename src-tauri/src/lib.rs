@@ -3657,7 +3657,16 @@ pub fn run() {
             } else {
                 WebviewUrl::App("index.html".into())
             };
-            let main = WebviewWindowBuilder::new(app, "main", main_url)
+            let mut main_window_config = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .expect("main window configuration is required")
+                .clone();
+            main_window_config.url = main_url;
+            let main = WebviewWindowBuilder::from_config(app, &main_window_config)?
                 .title("Nameless StreamHata")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(1024.0, 640.0)
